@@ -128,8 +128,11 @@ const EN={日曆:'Calendar',雲端硬碟:'Drive',記事本:'Notepad',檔案總�
 const LAY={one:[[0,0,1,1]],half:[[0,0,.5,1],[.5,0,.5,1]],main:[[0,0,.65,1],[.65,0,.35,1]],side:[[0,0,.62,1],[.62,0,.38,.5],[.62,.5,.38,.5]],three:[[0,0,1/3,1],[1/3,0,1/3,1],[2/3,0,1/3,1]],four:[[0,0,.5,.5],[.5,0,.5,.5],[0,.5,.5,.5],[.5,.5,.5,.5]]};
 const w=n=>({...WEB.find(x=>x.n===n)});
 let D=read('desk-v1',null),used=!!D,act=0,past=[],step=0,note=null,ownOpen=false,ownErr='',lookOpen=false,way=0;
-if(!(D&&Array.isArray(D.s)&&D.s.length&&Array.isArray(D.mine)&&D.s.every(s=>LAY[s.l]&&Array.isArray(s.b)))){used=false;D={at:0,mine:[],s:[{n:L()?'Work':'開工',l:'main',b:[[w('Claude'),w('Google')],[w('YouTube')]]},{n:L()?'Relax':'放鬆',l:'one',b:[[w('YouTube')]]}]}}
+if(!(D&&Array.isArray(D.s)&&D.s.length&&Array.isArray(D.mine)&&D.s.every(s=>LAY[s.l]&&Array.isArray(s.b)))){used=false;D={at:0,mine:[],s:[{k:'work',l:'main',b:[[w('Claude'),w('Google')],[w('YouTube')]]},{k:'relax',l:'one',b:[[w('YouTube')]]}]}}
 D.at=Math.min(D.at|0,D.s.length-1);
+// 情境名稱：k 代表預設名稱（work、relax、n3），依語言顯示；使用者自己取的名字存在 n
+const DEF={work:['開工','Work'],relax:['放鬆','Relax']},dn=(k,l)=>DEF[k]?DEF[k][l]:(l?'Set ':'情境 ')+k.slice(1),sn=s=>s.k?dn(s.k,L()):s.n;
+D.s.forEach(s=>{if(s.k||typeof s.n!=='string')return;const k=Object.keys(DEF).find(k=>DEF[k].includes(s.n))||s.n.replace(/^(?:情境|Set) (\d+)$/,'n$1');if(DEF[k]||/^n\d+$/.test(k)&&k!==s.n)s.k=k});
 const S=()=>D.s[D.at],items=s=>LAY[s.l].flatMap((_,i)=>s.b[i]||[]);
 const change=f=>{past.push(JSON.stringify(D));if(past.length>60)past.shift();f();note=null;write('desk-v1',D);used=true;render()};
 // ---------- 畫面零件 ----------
@@ -155,15 +158,15 @@ const head=()=>`<header><a class="logo" href="#home">${te('app')}<small>${te('su
 const monitor=()=>{const s=S();return `<div class="mon"><div>${LAY[s.l].map((r,i)=>`<div class="slot ${i===act?'act':''}" data-slot="${i}" style="left:${r[0]*100}%;top:${r[1]*100}%;width:${r[2]*100}%;height:${r[3]*100}%"><div><button class="no" aria-pressed="${i===act}">${te('box',i+1)}${(s.b[i]||[]).length?'':'　'+te('empty')}</button><div class="pcs">${(s.b[i]||[]).map((p,j)=>pv(p,`data-at="${i},${j}"`,`${i},${j}`)).join('')}</div></div></div>`).join('')}</div></div><svg class="stand" viewBox="0 0 160 44" aria-hidden="true"><path d="M56 0l-8 42h64l-8-42M20 42h120"/></svg><p class="mid sm" style="text-align:center;margin-top:.6rem">${te('monT')}</p>`};
 const secSplit=d=>`<section class="sec s0"><h2>${te('split')}</h2><p class="mid sm">${te(d?'splitL':'splitT')}</p><div class="lay">${Object.keys(LAY).map(k=>`<button data-lay="${k}" aria-pressed="${S().l===k}">${mini(k)}${te(k)}</button>`).join('')}</div></section>`;
 const secPiece=d=>{const mine=(f)=>D.mine.map((p,i)=>p[f]?pv(p,`data-src="m:${i}"`,`m:${i}`):'').join('');return `<section class="sec s1"><h2>${te('piece')}</h2><p class="mid sm">${te(d?'pieceL':'pieceT')}</p><div class="pcs">${WEB.map((p,i)=>pv(p,`data-src="w:${i}"`)).join('')}${mine('u')}</div><p class="mid sm" style="margin:1.3rem 0 .6rem">${te('apps')}</p><div class="pcs">${APP.map((p,i)=>pv(p,`data-src="a:${i}"`)).join('')}${mine('f')}</div><button class="lnk" id="ownT" aria-expanded="${ownOpen}" style="margin-top:.8rem">${te('own')}</button>${ownOpen?`<form class="own" id="own"><label>${te('ownN')}<input id="on" maxlength="16"></label><label>${te('ownU')}<input id="ou" aria-describedby="oe"></label><p class="mid sm">${te('ownT')}</p><p class="err sm" id="oe" aria-live="polite">${esc(ownErr)}</p>${btn('ownB','type="submit"')}</form>`:''}</section>`};
-const secOpen=()=>{const s=S(),A=items(s),names=P=>{const m=new Map;P.forEach(p=>m.set(pn(p),(m.get(pn(p))||0)+1));return P.length?[...m].map(([n,k])=>k>1?`${n} ×${k}`:n).join(L()?', ':'、'):t('none')},best=WIN?1:3,rec=n=>n===best&&A.length?`<span class="tagr">${te('rec')}</span>`:'',wo0=WIN?'':`<p class="err sm">${te('winOnly')}</p>`,will=P=>`<p class="sm">${te('will',s.n,names(P))}</p>`;
+const secOpen=()=>{const s=S(),A=items(s),names=P=>{const m=new Map;P.forEach(p=>m.set(pn(p),(m.get(pn(p))||0)+1));return P.length?[...m].map(([n,k])=>k>1?`${n} ×${k}`:n).join(L()?', ':'、'):t('none')},best=WIN?1:3,rec=n=>n===best&&A.length?`<span class="tagr">${te('rec')}</span>`:'',wo0=WIN?'':`<p class="err sm">${te('winOnly')}</p>`,will=P=>`<p class="sm">${te('will',sn(s),names(P))}</p>`;
 const nos=n=>(n===3?'':wo0)+(n===3?will(A.filter(p=>p.u)):will(A))+`<div class="row" style="gap:0 1.4rem">${n===3?go('why2','popup','lnk'):go('why1','blocked','lnk')+go('howRm','remove','lnk')}</div>`+btn(`w${n}B`,`data-do="${n===3?'now':'get'}"`,n===(fold?way||best:best));
 const fold=U.mode==='step'||matchMedia('(max-width:760px)').matches,sh=way||best;
 const body=fold?`<p class="mid sm">${te('pick3')}</p><div class="pick3">${[1,2,3].map(n=>`<div><button class="hd" data-way="${n}" aria-expanded="${n===sh}"><i></i><b>${te('w'+n)}${rec(n)}</b><span class="mid sm">${te(`w${n}S`)}</span></button>${n===sh?`<div class="way"><p class="mid">${te(`w${n}T`)}</p>${nos(n)}</div>`:''}</div>`).join('')}</div>`:`<div class="ways">${[1,2,3].map(n=>`<div class="way"><h3>${te('w'+n)}${rec(n)}</h3><p class="mid">${te(`w${n}T`)}</p>${nos(n)}</div>`).join('')}</div>`;
 return `<h2>${te('open')}</h2>${body}${note?`<div class="note ${note.bad?'bad':''}" id="note"><b>${esc(note.t)}</b>${note.k?`<ol>${li(note.k)}</ol>${go(note.w,note.h,'lnk')}`:''}</div>`:''}`};
 const V={
-home:()=>`<main><div class="hero"><div><h1>${raw('h1')}</h1><p class="mid">${te('lead')}</p><div class="row"><a class="btn fill" href="#make">${te('start')}</a>${go('first','guide','btn')}</div></div>${hero()}</div>${used?`<section class="mine"><span class="mid">${te('yours')}</span>${D.s.map((s,i)=>`<button data-goto="${i}"><b>${esc(s.n)}</b>　<span class="mid">${te('items',items(s).length)}</span></button>`).join('')}</section>`:`<section class="strip">${['st1','st2','st3'].map((k,i)=>`<a href="#guide">${PIC[i]()}<span>${te(k)}</span></a>`).join('')}</section>`}</main>`,
-make:()=>{const all=U.mode==='all',s=S();return `<main><div class="bar">${D.s.map((x,i)=>`<button class="sc" data-sc="${i}" aria-pressed="${i===D.at}">${esc(x.n)}</button>`).join('')}<button class="sc" data-do="add">${te('add')}</button><span class="sp"></span><div class="row"><span class="mid sm">${te('modeL')}</span>${seg('mode',[['all','all'],['step','step']])}</div>
-<div class="row" style="flex-basis:100%;gap:.3rem 1.2rem"><label class="row"><span class="mid sm">${te('name')}</span><input id="nm" maxlength="12" value="${esc(s.n)}" style="width:9rem"></label>${D.s.length>1?`<button class="lnk sm" data-do="del">${te('del')}</button>`:''}${past.length?`<button class="lnk sm" data-do="undo">${te('undo')}</button>`:''}<span class="mid sm">${te('scTip')}</span></div></div>
+home:()=>`<main><div class="hero"><div><h1>${raw('h1')}</h1><p class="mid">${te('lead')}</p><div class="row"><a class="btn fill" href="#make">${te('start')}</a>${go('first','guide','btn')}</div></div>${hero()}</div>${used?`<section class="mine"><span class="mid">${te('yours')}</span>${D.s.map((s,i)=>`<button data-goto="${i}"><b>${esc(sn(s))}</b>　<span class="mid">${te('items',items(s).length)}</span></button>`).join('')}</section>`:`<section class="strip">${['st1','st2','st3'].map((k,i)=>`<a href="#guide">${PIC[i]()}<span>${te(k)}</span></a>`).join('')}</section>`}</main>`,
+make:()=>{const all=U.mode==='all',s=S();return `<main><div class="bar">${D.s.map((x,i)=>`<button class="sc" data-sc="${i}" aria-pressed="${i===D.at}">${esc(sn(x))}</button>`).join('')}<button class="sc" data-do="add">${te('add')}</button><span class="sp"></span><div class="row"><span class="mid sm">${te('modeL')}</span>${seg('mode',[['all','all'],['step','step']])}</div>
+<div class="row" style="flex-basis:100%;gap:.3rem 1.2rem"><label class="row"><span class="mid sm">${te('name')}</span><input id="nm" maxlength="12" value="${esc(sn(s))}" style="width:9rem"></label>${D.s.length>1?`<button class="lnk sm" data-do="del">${te('del')}</button>`:''}${past.length?`<button class="lnk sm" data-do="undo">${te('undo')}</button>`:''}<span class="mid sm">${te('scTip')}</span></div></div>
 ${all?`<div class="board">${secSplit()}<section>${monitor()}</section>${secPiece()}</div><section class="open">${secOpen()}</section>`:`<nav class="nav">${['split','piece','open'].map((k,i)=>`<button data-step="${i}" ${i===step?'aria-current="step"':''}>${i+1}. ${te(k)}</button>`).join('')}</nav><div class="board step"><section>${monitor()}</section><div>${step===0?secSplit(1):step===1?secPiece(1):`<section>${secOpen()}</section>`}<div class="row" style="margin-top:2rem">${step?btn('prev',`data-step="${step-1}"`):''}${step<2?btn('next',`data-step="${step+1}"`,1):''}</div></div></div>`}</main>`},
 guide:()=>`<main class="doc"><h1>${te('g0')}</h1>${[1,2,3,4].map(i=>`<section class="g"><div class="fig">${PIC[i-1]()}</div><div><span class="n">${i}</span><h2>${te('g'+i)}</h2><p class="mid">${te(`g${i}T`)}</p></div></section>`).join('')}<div class="row"><button class="btn fill" data-do="follow">${te('follow')}</button><a class="btn" href="#make">${te('self')}</a></div><div class="row" style="gap:.3rem 2rem">${go('why1','blocked','lnk')}${go('why2','popup','lnk')}${go('help','help','lnk')}</div></main>`,
 blocked:()=>{const f=raw('bFig');return doc('b0',`<svg viewBox="0 0 520 190" role="img" aria-label="${esc(f[0])}"><rect x="60" y="8" width="400" height="174" rx="6" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.3"/><rect x="61" y="9" width="398" height="48" rx="5" fill="#f3d08c"/><path d="M84 20l13 5q1 15-13 22-14-7-13-22Z" fill="none" stroke="#1d1f23" stroke-width="1.6"/><path d="M84 27v9m0 4v1" stroke="#1d1f23" stroke-width="2.2"/><text x="112" y="40" font-size="19" fill="#1d1f23">${esc(f[0])}</text><text x="84" y="94" font-size="15" fill="var(--ink)">${esc(f[1])}</text><rect x="360" y="134" width="80" height="32" rx="4" fill="none" stroke="var(--ink)"/><text x="400" y="155" text-anchor="middle" font-size="15" fill="var(--ink)">${esc(f[2])}</text></svg>`,'bWhy',`<section><h2>${te('bChkH')}</h2><p>${te('bChk')}</p></section>`,'bFix','bFixN','bThen','bThenN')},
@@ -176,7 +179,7 @@ const sel=e=>{if(!e||e===document.body)return'';if(e.id)return'#'+e.id;for(const
 function render(){
   const r=document.documentElement;r.lang=L()?'en':'zh-Hant';r.dataset.theme=U.theme;r.dataset.size=U.size;r.dataset.skin=U.skin;document.title=t('app')+(L()?' | ':'｜')+t('sub');
   if(act>=LAY[S().l].length)act=0;const f=sel(document.activeElement);
-  $('root').innerHTML=head()+(view()==='home'?'':`<button class="back" data-do="back"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M10 3L4 9l6 6M4 9h11"/></svg>${te('back')}</button>`)+V[view()]()+`<footer><span>${te('foot')}</span><span>v1.3.0</span></footer>`;
+  $('root').innerHTML=head()+(view()==='home'?'':`<button class="back" data-do="back"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M10 3L4 9l6 6M4 9h11"/></svg>${te('back')}</button>`)+V[view()]()+`<footer><span>${te('foot')}</span><span>v1.3.1</span></footer>`;
   if(f)try{document.querySelector(f)?.focus({preventScroll:true})}catch(e){}
 }
 const tell=n=>{note=n;render();$('live').textContent=n.t;$('note')?.scrollIntoView({block:'nearest',behavior:'smooth'})};
@@ -197,11 +200,11 @@ root.addEventListener('click',ev=>{
   if((v=g('way'))){way=+v;return render()}
   if((v=g('step'))){step=+v;note=null;return render()}
   if(ev.target.closest('#ownT')){ownOpen=!ownOpen;ownErr='';render();if(ownOpen)$('on').focus();return}
-  ({back:()=>trail.length>1?history.back():location.hash='home',add:()=>change(()=>{D.s.push({n:(L()?'Set ':'情境 ')+(D.s.length+1),l:'half',b:[]});D.at=D.s.length-1;act=0}),del:()=>change(()=>{D.s.splice(D.at,1);D.at=Math.max(0,D.at-1);act=0}),undo:()=>{if(past.length){D=JSON.parse(past.pop());act=0;note=null;write('desk-v1',D);render()}},get:download,now:openNow,follow:()=>{U.mode='step';step=0;write('desk-ui',U);location.hash='make'}})[g('do')]?.();
+  ({back:()=>trail.length>1?history.back():location.hash='home',add:()=>change(()=>{D.s.push({k:'n'+(D.s.length+1),l:'half',b:[]});D.at=D.s.length-1;act=0}),del:()=>change(()=>{D.s.splice(D.at,1);D.at=Math.max(0,D.at-1);act=0}),undo:()=>{if(past.length){D=JSON.parse(past.pop());act=0;note=null;write('desk-v1',D);render()}},get:download,now:openNow,follow:()=>{U.mode='step';step=0;write('desk-ui',U);location.hash='make'}})[g('do')]?.();
 });
 document.addEventListener('click',e=>{if(lookOpen&&!e.composedPath().some(n=>n.id==='look')){lookOpen=false;const d=$('look');if(d)d.open=false}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&lookOpen){lookOpen=false;render()}});
-root.addEventListener('change',e=>{if(e.target.id==='nm')change(()=>S().n=e.target.value.trim()||(L()?'Work':'開工'))});
+root.addEventListener('change',e=>{if(e.target.id==='nm'){const v=e.target.value.trim();if(v!==sn(S()))change(()=>{const s=S();if(v){s.n=v;delete s.k}else{delete s.n;s.k='work'}})}});
 root.addEventListener('input',e=>{if(e.target.id==='ou'){ownErr='';$('oe').textContent=''}});
 root.addEventListener('submit',e=>{e.preventDefault();const x=$('ou').value.trim().replace(/^"|"$/g,'');let p;
   if(/^[a-z]:\\/i.test(x))p={f:x,n:x.split('\\').filter(Boolean).pop()};
@@ -263,9 +266,9 @@ public class Desk {
 [void][Desk]::SetProcessDPIAware()
 
 # --- where things are kept ---
-$name = ${q(clean(s.n))}
+$name = ${q(clean(sn(s)))}
 $home2 = Join-Path $env:LOCALAPPDATA 'WorkspacePuzzle'
-$copy = Join-Path $home2 'set-${hash(s.n)}.bat'
+$copy = Join-Path $home2 'set-${hash(s.k?dn(s.k,0):s.n)}.bat'
 $desk = Join-Path ([Environment]::GetFolderPath('Desktop')) ($name + '.lnk')
 $boot = Join-Path ([Environment]::GetFolderPath('Startup')) 'WorkspacePuzzle.lnk'
 
@@ -303,11 +306,11 @@ function Setup {
   $f.AutoScaleDimensions = New-Object System.Drawing.SizeF(96, 96)
   $f.AutoScaleMode = 'Dpi'
   $f.Font = New-Object System.Drawing.Font('Microsoft JhengHei UI', 11)
-  $f.Text = ${q(t('zt',s.n))}
+  $f.Text = ${q(t('zt',sn(s)))}
   $f.ClientSize = New-Object System.Drawing.Size(460, 250)
   $f.StartPosition = 'CenterScreen'; $f.FormBorderStyle = 'FixedDialog'; $f.MaximizeBox = $false; $f.MinimizeBox = $false; $f.TopMost = $true
   $f.BackColor = 'White'
-  $a = New-Object System.Windows.Forms.Label; $a.Text = ${q(t('zi',s.n))}; $a.SetBounds(24, 20, 412, 30)
+  $a = New-Object System.Windows.Forms.Label; $a.Text = ${q(t('zi',sn(s)))}; $a.SetBounds(24, 20, 412, 30)
   $c1 = New-Object System.Windows.Forms.CheckBox; $c1.Text = ${q(t('z'))}; $c1.SetBounds(28, 60, 408, 32)
   $c2 = New-Object System.Windows.Forms.CheckBox; $c2.Text = ${q(t('zs'))}; $c2.SetBounds(28, 96, 408, 32)
   $n = New-Object System.Windows.Forms.Label; $n.Text = ${q(t('zn'))}; $n.SetBounds(24, 140, 412, 44); $n.ForeColor = 'DimGray'
@@ -354,8 +357,8 @@ ${run.join('\n')}
 `.replace(/\n/g,'\r\n')}
 function download(){
   const s=S();if(!items(s).length)return tell({t:t('nEmpty'),bad:1});
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([build(s)],{type:'application/octet-stream'}));a.download=clean(s.n)+'.bat';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
-  used=true;write('desk-v1',D);tell({t:t('nDl',s.n),k:'nDlL',w:'why1',h:'blocked'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([build(s)],{type:'application/octet-stream'}));a.download=clean(sn(s))+'.bat';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  used=true;write('desk-v1',D);tell({t:t('nDl',sn(s)),k:'nDlL',w:'why1',h:'blocked'});
 }
 // 記住走過的頁面和捲動位置，回上一頁時停在原來的地方
 let trail=[view()],pos={},cur0=view();addEventListener('scroll',()=>{pos[cur0]=scrollY},{passive:true});
